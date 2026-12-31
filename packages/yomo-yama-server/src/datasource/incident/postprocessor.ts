@@ -28,7 +28,10 @@ export class AddMountainTagProcessor {
     log.info("initializing Mountain name Trie.")
     const stream = fs
       .createReadStream(
-        path.join(__dirname, "../../../src/datasource/mountain/gsi-prefecture/gsi_experimental_nnfpt_with_prefecture.csv.gz")
+        path.join(
+          __dirname,
+          "../../../src/datasource/mountain/gsi-prefecture/gsi_experimental_nnfpt_with_prefecture.csv.gz"
+        )
       )
       .pipe(zlib.createGunzip())
 
@@ -62,15 +65,20 @@ export class AddMountainTagProcessor {
 }
 
 export class ChatGptPostExtraProcessor {
-  private openai: OpenAI
+  private openai: OpenAI | undefined
   private db: DbClient
   private chatGptModel: string
 
-  constructor(openaiApiKey: string, db: DbClient, model = "gpt-3.5-turbo") {
-    this.openai = new OpenAI({
-      organization: "org-jETSENZkkC9Pye2vSp2NHDgJ",
-      apiKey: openaiApiKey,
-    })
+  constructor(
+    openaiApiKey: string,
+    db: DbClient,
+    model = process.env.OPENAI_MODEL || "gpt-6-luna"
+  ) {
+    if (openaiApiKey.trim()) {
+      this.openai = new OpenAI({ apiKey: openaiApiKey.trim() })
+    } else {
+      log.warn("OPENAI_API_KEY is missing. Skipping new article analysis.")
+    }
     this.db = db
     this.chatGptModel = model
   }
@@ -89,6 +97,8 @@ export class ChatGptPostExtraProcessor {
       article = this.updateArticle(article, tmpPostExtra.content || "")
       return article
     }
+
+    if (!this.openai) return article
 
     const content = `
 ## 指示
@@ -117,11 +127,15 @@ ${article.content}
     try {
       response = await this.openai.chat.completions.create({
         model: this.chatGptModel,
+        ...(this.chatGptModel === "gpt-6-luna"
+          ? { reasoning_effort: "none" as const }
+          : {}),
+        response_format: { type: "json_object" },
         messages: [{ role: "user", content: content }],
       })
     } catch (e) {
       log.error({
-        error: e,
+        status: e instanceof OpenAI.APIError ? e.status : undefined,
         key: article.toKey().getId(),
         message: "error occured on asking to ChatGPT. continue...",
       })
@@ -172,8 +186,9 @@ ${article.content}
       article.tags.delete("__hidden")
     }
 
-    if (parsed.tags) {
-      parsed.tags.forEach((t: string) => article.tags.add(t))
+    const tags = parsed.articleTags ?? parsed.tags
+    if (Array.isArray(tags)) {
+      tags.forEach((t: string) => article.tags.add(t))
     }
 
     if (parsed.prefecture) {
