@@ -1,11 +1,12 @@
-import * as cheerio from "cheerio"
+import { JSDOM } from "jsdom"
 import axios, { AxiosInstance } from "axios"
 import UrlParse from "url-parse"
 
 import { IndexScraper } from "."
 
 export default class YahooIndexScraper implements IndexScraper {
-  indexCssSelector = 'li a[class*="ThemeArticleItem-module-scss-module__zzLfua__ThemeArticleItem__anchor cl-nofollow"]'
+  indexCssSelector =
+    'li a[class*="ThemeArticleItem-module-scss-module__zzLfua__ThemeArticleItem__anchor cl-nofollow"]'
   baseUrl: string
   origin: string
   axios: AxiosInstance
@@ -27,13 +28,11 @@ export default class YahooIndexScraper implements IndexScraper {
     const urls: string[] = await this.axios
       .get(this.baseUrl)
       .then((res) => {
-        const $ = cheerio.load(res.data)
-        const urls = $(this.indexCssSelector)
-          .map((i, el) => {
-            return $(el).attr("href")
-          })
-          .get()
-        return urls
+        const document = JSDOM.fragment(res.data)
+        return Array.from(
+          document.querySelectorAll(this.indexCssSelector),
+          (el) => el.getAttribute("href")
+        ).filter((href): href is string => href !== null)
       })
       .catch((err) => {
         return err

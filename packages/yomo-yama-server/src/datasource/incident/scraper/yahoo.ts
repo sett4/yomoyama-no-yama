@@ -3,7 +3,7 @@ import { AxiosInstance } from "axios"
 import { IncidentArticle } from ".."
 import moment from "moment-timezone"
 import axios from "axios"
-import * as cheerio from "cheerio"
+import { parseHtml } from "./html"
 import { getLogger } from "../../../logger"
 class DateExtractor {
   dateExtractors: Array<(dateBlock: string) => moment.Moment | null> = []
@@ -115,48 +115,48 @@ export class YahooArticleScraper implements ArticleScraper {
     const articles: IncidentArticle[] = await this.axios
       .get(url)
       .then((res) => {
-        const $ = cheerio.load(res.data)
-        return $(this.articleCssSelector)
-          .map((_i, _el) => {
-            const tmpUpdatedDate: string = $("#uamods footer time").text()
-            const subject: string = $("#uamods header h1").text()
-            const content: string = $("#uamods .article_body").text()
-            const author: string = $("#uamods .article_body > p").text()
+        const { document, text } = parseHtml(res.data)
+        return Array.from(
+          document.querySelectorAll(this.articleCssSelector)
+        ).map(() => {
+          const tmpUpdatedDate: string = text("#uamods footer time")
+          const subject: string = text("#uamods header h1")
+          const content: string = text("#uamods .article_body")
+          const author: string = text("#uamods .article_body > p")
 
-            let date: moment.Moment
-            try {
-              date = dateExtractor.extract(tmpUpdatedDate)
-            } catch (e) {
-              getLogger().error(e)
-              throw new Error(e + ` on ${url}`)
-            }
+          let date: moment.Moment
+          try {
+            date = dateExtractor.extract(tmpUpdatedDate)
+          } catch (e) {
+            getLogger().error(e)
+            throw new Error(e + ` on ${url}`)
+          }
 
-            const publishedDateStr: string = date.format()
-            const dateStr = date.format()
-            const article = new IncidentArticle(
-              this.source,
-              this.sourceName,
-              url,
-              subject,
-              content,
-              content,
-              dateStr,
-              publishedDateStr,
-              new Date(),
-              author
-            )
+          const publishedDateStr: string = date.format()
+          const dateStr = date.format()
+          const article = new IncidentArticle(
+            this.source,
+            this.sourceName,
+            url,
+            subject,
+            content,
+            content,
+            dateStr,
+            publishedDateStr,
+            new Date(),
+            author
+          )
 
-            const tmp = "" + article.content + article.subject
-            if (tmp.match(this.NOT_INCIDENT_REGEXP) === null) {
-              article.tags.add("山岳事故")
-            }
-            article.tags.add("__private-use")
+          const tmp = "" + article.content + article.subject
+          if (tmp.match(this.NOT_INCIDENT_REGEXP) === null) {
+            article.tags.add("山岳事故")
+          }
+          article.tags.add("__private-use")
 
-            article.scraper = YahooArticleScraper.name
+          article.scraper = YahooArticleScraper.name
 
-            return article
-          })
-          .get()
+          return article
+        })
       })
 
     if (articles.length == 0) {
@@ -193,48 +193,48 @@ export class YahooVideoArticleScraper implements ArticleScraper {
     const articles: IncidentArticle[] = await this.axios
       .get(url)
       .then((res) => {
-        const $ = cheerio.load(res.data)
-        return $(this.articleCssSelector)
-          .map((_i, _el) => {
-            const tmpUpdatedDate: string = $(
-              "#ym_newsarticle div div p.source"
-            ).text()
-            const subject: string = $("#ym_newsarticle div.hd h1").text()
-            const content: string = $(
-              "#ym_newsarticle div.articleMain div.yjDirectSLinkTarget"
-            ).text()
-            const author: string = $(".ynCpName a").text()
+        const { document, text } = parseHtml(res.data)
+        return Array.from(
+          document.querySelectorAll(this.articleCssSelector)
+        ).map(() => {
+          const tmpUpdatedDate: string = text(
+            "#ym_newsarticle div div p.source"
+          )
+          const subject: string = text("#ym_newsarticle div.hd h1")
+          const content: string = text(
+            "#ym_newsarticle div.articleMain div.yjDirectSLinkTarget"
+          )
+          const author: string = text(".ynCpName a")
 
-            let date: moment.Moment
-            try {
-              date = dateExtractor.extract(tmpUpdatedDate)
-            } catch (e) {
-              throw new Error(e + `on ${url}`)
-            }
+          let date: moment.Moment
+          try {
+            date = dateExtractor.extract(tmpUpdatedDate)
+          } catch (e) {
+            throw new Error(e + `on ${url}`)
+          }
 
-            const publishedDateStr: string = date.format()
-            const dateStr = date.format()
-            const article = new IncidentArticle(
-              this.source,
-              this.sourceName,
-              url,
-              subject,
-              content,
-              content,
-              dateStr,
-              publishedDateStr,
-              new Date(),
-              author
-            )
+          const publishedDateStr: string = date.format()
+          const dateStr = date.format()
+          const article = new IncidentArticle(
+            this.source,
+            this.sourceName,
+            url,
+            subject,
+            content,
+            content,
+            dateStr,
+            publishedDateStr,
+            new Date(),
+            author
+          )
 
-            article.tags.add("山岳事故")
-            article.tags.add("__private-use")
+          article.tags.add("山岳事故")
+          article.tags.add("__private-use")
 
-            article.scraper = YahooVideoArticleScraper.name
+          article.scraper = YahooVideoArticleScraper.name
 
-            return article
-          })
-          .get()
+          return article
+        })
       })
 
     if (articles.length == 0) {

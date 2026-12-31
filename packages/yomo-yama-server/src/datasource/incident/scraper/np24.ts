@@ -3,7 +3,7 @@ import { AxiosInstance } from "axios"
 import { IncidentArticle, MultipleArticleKey } from ".."
 import moment from "moment-timezone"
 import axios from "axios"
-import * as cheerio from "cheerio"
+import { parseHtml } from "./html"
 import { getLogger } from "../../../logger"
 
 export class Np24ArticleScraper implements ArticleScraper {
@@ -31,63 +31,66 @@ export class Np24ArticleScraper implements ArticleScraper {
     const articles: IncidentArticle[] = await this.axios
       .get(url)
       .then((res) => {
-        const $ = cheerio.load(res.data)
-        const tmpUpdatedDate = $("#tmp_update").text()
-        const tmpDate = $("#tmp_readcontents h1").text()
+        const { document, text } = parseHtml(res.data)
+        const tmpUpdatedDate = text("#tmp_update")
+        const tmpDate = text("#tmp_readcontents h1")
         const author = "長野県警察"
-        return $(this.articleCssSelector)
-          .map((i, el) => {
-            const subject: string = $(el).text()
-            const content: string = $(el).next("p").text()
-            const publishedDate = moment
-              .tz(
-                tmpUpdatedDate
-                  .replace(/更新日：|日/g, "")
-                  .replace(/[年月]/g, "-"),
-                "YYYY-M-D",
-                "Asia/Tokyo"
-              )
-              .tz("Asia/Tokyo")
-              .startOf("day")
-            const publishedDateStr: string = publishedDate.format()
-            const date = moment
-              .tz(
-                publishedDate.year() +
-                  "-" +
-                  tmpDate.replace(/[月]/g, "-").replace(/[日]/g, ""),
-                "YYYY-M-D",
-                "Asia/Tokyo"
-              )
-              .startOf("day")
-            // published dateが2019-01-01で、dateが12/31となっていたばあい、2019-12-31となるので2018-12-31に戻す
-            if (date.isAfter(publishedDate)) {
-              date.subtract(1, "year")
-            }
-            const dateStr = date.format()
-            const article = new IncidentArticle(
-              this.source,
-              this.sourceName,
-              url,
-              subject,
-              content,
-              content,
-              dateStr,
-              publishedDateStr,
-              new Date(),
-              author
+        return Array.from(
+          document.querySelectorAll(this.articleCssSelector)
+        ).map((el) => {
+          const subject: string = el.textContent ?? ""
+          const content: string =
+            (el.nextElementSibling?.matches("p")
+              ? el.nextElementSibling.textContent
+              : "") ?? ""
+          const publishedDate = moment
+            .tz(
+              tmpUpdatedDate
+                .replace(/更新日：|日/g, "")
+                .replace(/[年月]/g, "-"),
+              "YYYY-M-D",
+              "Asia/Tokyo"
             )
-            article.keyCreator = (a): MultipleArticleKey =>
-              new MultipleArticleKey(a.source, a.url, a.subject)
+            .tz("Asia/Tokyo")
+            .startOf("day")
+          const publishedDateStr: string = publishedDate.format()
+          const date = moment
+            .tz(
+              publishedDate.year() +
+                "-" +
+                tmpDate.replace(/[月]/g, "-").replace(/[日]/g, ""),
+              "YYYY-M-D",
+              "Asia/Tokyo"
+            )
+            .startOf("day")
+          // published dateが2019-01-01で、dateが12/31となっていたばあい、2019-12-31となるので2018-12-31に戻す
+          if (date.isAfter(publishedDate)) {
+            date.subtract(1, "year")
+          }
+          const dateStr = date.format()
+          const article = new IncidentArticle(
+            this.source,
+            this.sourceName,
+            url,
+            subject,
+            content,
+            content,
+            dateStr,
+            publishedDateStr,
+            new Date(),
+            author
+          )
+          article.keyCreator = (a): MultipleArticleKey =>
+            new MultipleArticleKey(a.source, a.url, a.subject)
 
-            if (this.isMountainIncident(article)) {
-              article.tags.add("山岳事故")
-            }
+          if (this.isMountainIncident(article)) {
+            article.tags.add("山岳事故")
+          }
 
-            article.scraper = Np24ArticleScraper.name
+          article.scraper = Np24ArticleScraper.name
 
-            return article
-          })
-          .get()
+          return article
+        })
       })
 
     return articles

@@ -3,7 +3,7 @@ import { AxiosInstance } from "axios"
 import { IncidentArticle } from ".."
 import * as moment from "moment-timezone"
 import axios from "axios"
-import * as cheerio from "cheerio"
+import { parseHtml } from "./html"
 import { getLogger } from "../../../logger"
 
 export class NhkLocalArticleScraper implements ArticleScraper {
@@ -37,12 +37,12 @@ export class NhkLocalArticleScraper implements ArticleScraper {
     const articles: IncidentArticle[] = await this.axios
       .get(url)
       .then((res) => {
-        const $ = cheerio.load(res.data)
-        return $(this.articleCssSelector)
-          .map((i, el) => {
-            const tmpUpdatedDate: string = $("p.content--date").text()
-            const subject: string = $("h1.content--title").text()
-            const content: string = $(el).text()
+        const { document, text } = parseHtml(res.data)
+        return Array.from(document.querySelectorAll(this.articleCssSelector))
+          .map((el) => {
+            const tmpUpdatedDate: string = text("p.content--date")
+            const subject: string = text("h1.content--title")
+            const content: string = el.textContent ?? ""
             const author = "NHK"
 
             const matchedDate = tmpUpdatedDate.match(/\d\d?月\d\d?/)
@@ -102,7 +102,7 @@ export class NhkLocalArticleScraper implements ArticleScraper {
 
             return article
           })
-          .get()
+          .filter((article) => article != null)
       })
 
     if (articles.length == 0) {
@@ -137,15 +137,17 @@ export class NhkArticleScraper implements ArticleScraper {
     const articles: IncidentArticle[] = await this.axios
       .get(url)
       .then((res) => {
-        const $ = cheerio.load(res.data)
-        return $(this.articleCssSelector)
-          .map((i, el) => {
+        const { document, text } = parseHtml(res.data)
+        return Array.from(document.querySelectorAll(this.articleCssSelector))
+          .map((el) => {
             const tmpUpdatedDate: string =
-              $("header.module--header p.title time").attr("datetime") || ""
-            const subject: string = $(
+              document
+                .querySelector("header.module--header p.title time")
+                ?.getAttribute("datetime") || ""
+            const subject: string = text(
               "header.module--header p.title span.contentTitle"
-            ).text()
-            const content: string = $(el).text()
+            )
+            const content: string = el.textContent ?? ""
             const author = "NHK"
 
             const date = moment.tz(tmpUpdatedDate, "Asia/Tokyo")
@@ -171,7 +173,7 @@ export class NhkArticleScraper implements ArticleScraper {
 
             return article
           })
-          .get()
+          .filter((article) => article != null)
       })
 
     if (articles.length == 0) {

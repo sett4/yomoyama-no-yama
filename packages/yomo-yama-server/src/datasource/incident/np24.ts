@@ -1,4 +1,4 @@
-import * as cheerio from "cheerio"
+import { JSDOM } from "jsdom"
 import axios, { AxiosInstance } from "axios"
 import UrlParse from "url-parse"
 
@@ -30,13 +30,11 @@ export default class Np24Scraper implements IndexScraper {
     const urls: string[] = await this.axios
       .get(this.baseUrl)
       .then((res) => {
-        const $ = cheerio.load(res.data)
-        const urls = $(this.indexCssSelector)
-          .map((i, el) => {
-            return $(el).attr("href")
-          })
-          .get()
-        return urls
+        const document = JSDOM.fragment(res.data)
+        return Array.from(
+          document.querySelectorAll(this.indexCssSelector),
+          (el) => el.getAttribute("href")
+        ).filter((href): href is string => href !== null)
       })
       .catch((err) => {
         return err
