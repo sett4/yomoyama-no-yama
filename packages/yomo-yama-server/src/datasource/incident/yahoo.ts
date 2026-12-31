@@ -6,7 +6,7 @@ import { IndexScraper } from "."
 
 export default class YahooIndexScraper implements IndexScraper {
   indexCssSelector =
-    'li a[class*="ThemeArticleItem-module-scss-module__zzLfua__ThemeArticleItem__anchor cl-nofollow"]'
+    'a[href^="https://news.yahoo.co.jp/articles/"]'
   baseUrl: string
   origin: string
   axios: AxiosInstance
@@ -25,19 +25,14 @@ export default class YahooIndexScraper implements IndexScraper {
     })
   }
   async getArticleUrls(): Promise<string[]> {
-    const urls: string[] = await this.axios
-      .get(this.baseUrl)
-      .then((res) => {
-        const document = JSDOM.fragment(res.data)
-        return Array.from(
-          document.querySelectorAll(this.indexCssSelector),
-          (el) => el.getAttribute("href")
-        ).filter((href): href is string => href !== null)
-      })
-      .catch((err) => {
-        return err
-      })
-
-    return urls
+    const { data } = await this.axios.get<string>(this.baseUrl)
+    const document = JSDOM.fragment(data)
+    const urls = new Set<string>()
+    for (const link of document.querySelectorAll<HTMLAnchorElement>(
+      this.indexCssSelector
+    )) {
+      urls.add(link.href)
+    }
+    return Array.from(urls)
   }
 }
