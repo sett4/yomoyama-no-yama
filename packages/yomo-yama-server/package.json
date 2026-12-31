@@ -35,14 +35,14 @@
     "url": "https://github.com/sett4/yomoyama-no-yama/issues"
   },
   "engines": {
-    "node": "22.x"
+    "node": "24.x"
   },
   "devDependencies": {
     "@types/cls-hooked": "^4.3.3",
     "@types/express": "^4.17.17",
     "@types/jest": "^29.5.1",
     "@types/jsonstream": "^0.8.31",
-    "@types/node": "^22.0.0",
+    "@types/node": "^24.13.2",
     "@types/url-parse": "^1.4.8",
     "jest": "^29.5.0",
     "nodemon": "^3.1.14",
